@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AURA IA Completa</title>
+<style>
+body {margin:0;font-family:system-ui;background:#0f172a;color:#e5e7eb;display:flex;flex-direction:column;height:100vh;}
+header{padding:15px;background:#020617;text-align:center;font-weight:bold;}
+#chat{flex:1;padding:15px;overflow-y:auto;}
+.msg{max-width:80%;padding:10px 14px;border-radius:14px;margin-bottom:10px;line-height:1.4;}
+.user{background:#2563eb;align-self:flex-end;margin-left:auto;}
+.ai{background:#1e293b;align-self:flex-start;}
+footer{display:flex;flex-direction:column;padding:10px;background:#020617;}
+#inputRow{display:flex;}
+input,button{border:none;outline:none;font-size:16px;padding:10px;border-radius:10px;}
+input{flex:1;}
+button{margin-left:10px;background:#3b82f6;color:white;cursor:pointer;}
+#fileInput{margin-top:8px;}
+img{max-width:80%;border-radius:10px;margin-bottom:10px;}
+</style>
+</head>
+<body>
+
+<header>AURA IA</header>
+<div id="chat"></div>
+<footer>
+  <div id="inputRow">
+    <input id="input" placeholder="Escribí acá..." />
+    <button onclick="send()">➤</button>
+    <button onclick="generarImagen()">🖼️</button>
+  </div>
+  <input type="file" id="fileInput" />
+</footer>
+
+<script>
+const chat = document.getElementById("chat");
+let userName = "";
+let chatHistory = [];
+
+function addMsg(text, type){
+  const div = document.createElement("div");
+  div.className = "msg " + type;
+  div.innerText = text;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+// Saludo inicial
+addMsg("Hola ✨ Soy AURA. ¿Cómo te llamás?", "ai");
+
+// Enviar mensaje
+async function send(){
+  const input = document.getElementById("input");
+  const text = input.value.trim();
+  if(!text) return;
+  addMsg(text,"user");
+  chatHistory.push({role:"user",content:text});
+  input.value="";
+
+  if(!userName){userName=text; addMsg("Mucho gusto, "+userName+" 💜 ¿En qué puedo ayudarte hoy?","ai"); return;}
+
+  addMsg("💫 Pensando...","ai");
+  try{
+    const res = await fetch("/gpt",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({prompt:text,history:chatHistory})
+    });
+    const data = await res.json();
+
+    if(!data.choices || data.choices.length===0){
+      addMsg("Ups 😅 no recibí respuesta de AURA.", "ai");
+      return;
+    }
+
+    const answer = data.choices[0].message.content;
+    addMsg(answer,"ai");
+    chatHistory.push({role:"assistant",content:answer});
+  }catch(err){
+    addMsg("Ups 😅 hubo un error. Intentemos de nuevo.","ai");
+    console.error(err);
+  }
+}
+
+// Generar imagen
+async function generarImagen(){
+  const promptInput = prompt("Describe la imagen que querés crear:");
+  if(!promptInput) return;
+  const styleInput = prompt("Elegí estilo: realista, caricatura, anime (opcional):");
+  addMsg("🎨 Generando imagen...","ai");
+  try{
+    const res = await fetch("/imagen",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({prompt:promptInput,style:styleInput})
+    });
+    const data = await res.json();
+    if(!data.data || data.data.length===0){
+      addMsg("Ups 😅 no pude generar la imagen.","ai");
+      return;
+    }
+    const imgUrl = data.data[0].url;
+    const img = document.createElement("img");
+    img.src = imgUrl;
+    chat.appendChild(img);
+    chat.scrollTop = chat.scrollHeight;
+  }catch(err){
+    addMsg("Ups 😅 no pude generar la imagen.","ai");
+    console.error(err);
+  }
+}
+
+// Leer archivos
+document.getElementById("fileInput").addEventListener("change",async(event)=>{
+  const file = event.target.files[0];
+  if(!file) return;
+  const formData = new FormData();
+  formData.append("file",file);
+  addMsg("📄 Analizando archivo...","ai");
+  try{
+    const res = await fetch("/archivo",{method:"POST",body:formData});
+    const data = await res.json();
+    if(!data.choices || data.choices.length===0){
+      addMsg("Ups 😅 no recibí respuesta del archivo.", "ai");
+      return;
+    }
+    const answer = data.choices[0].message.content;
+    addMsg(answer,"ai");
+    chatHistory.push({role:"assistant",content:answer});
+  }catch(err){
+    addMsg("Ups 😅 hubo un error con el archivo.","ai");
+    console.error(err);
+  }
+});
+</script>
+
+</body>
+</html>
